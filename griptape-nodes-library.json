@@ -1,0 +1,35 @@
+{
+  "name": "DreamAX",
+  "library_schema_version": "0.11.0",
+  "settings": [
+    {
+      "description": "DreamAX API key",
+      "category": "app_events.on_app_initialization_complete",
+      "contents": {"secrets_to_register": {"DREAMAX_API_KEY": ""}}
+    }
+  ],
+  "metadata": {
+    "author": "DreamAX",
+    "description": "DreamAX image and video generation with live models and model-specific option controls.",
+    "library_version": "1.0.0",
+    "engine_version": "0.101.0",
+    "tags": ["Griptape", "AI", "DreamAX", "Image", "Video"],
+    "dependencies": {"pip_dependencies": ["httpx>=0.28,<0.29"]}
+  },
+  "categories": [
+    {"image": {"color": "border-purple-500", "title": "Image", "description": "DreamAX image generation", "icon": "Image"}},
+    {"video": {"color": "border-blue-500", "title": "Video", "description": "DreamAX video generation", "icon": "Video"}}
+  ],
+  "nodes": [
+    {
+      "class_name": "DreamAXImageGeneration",
+      "file_path": "griptape_nodes_library_dreamax/dreamax_image_generation.py",
+      "metadata": {"category": "image", "display_name": "DreamAX Image Generation", "description": "Generate images using live DreamAX models and model-specific options."}
+    },
+    {
+      "class_name": "DreamAXVideoGeneration",
+      "file_path": "griptape_nodes_library_dreamax/dreamax_video_generation.py",
+      "metadata": {"category": "video", "display_name": "DreamAX Video Generation", "description": "Generate videos using live DreamAX models and model-specific options."}
+    }
+  ]
+}
