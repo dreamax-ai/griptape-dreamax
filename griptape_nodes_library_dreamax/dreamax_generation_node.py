@@ -1171,11 +1171,12 @@ class DreamAXGenerationNode(SuccessFailureNode):
             else:
                 content, _extension = await provider.download_video(media_id, api_key=api_key)
             if count > 1 or len(result.media_ids) > 1:
-                saving = asyncio.create_task(
-                    asyncio.to_thread(self._save_output_file, content, index, f"job{job_index + 1:02d}_{index + 1:03d}")
+                save = asyncio.to_thread(
+                    self._save_output_file, content, index, f"job{job_index + 1:02d}_{index + 1:03d}"
                 )
             else:
-                saving = asyncio.create_task(asyncio.to_thread(self._save_output_file, content, index))
+                save = asyncio.to_thread(self._save_output_file, content, index)
+            saving = asyncio.create_task(save)
             cancelled = False
             try:
                 url = await asyncio.shield(saving)
@@ -1322,14 +1323,12 @@ class DreamAXGenerationNode(SuccessFailureNode):
             self.publish_update_to_parameter(self.MEDIA_TYPE, artifacts[0])
         self.parameter_output_values[f"{self.MEDIA_TYPE}s"] = artifacts
         self.parameter_output_values["media_urls"] = urls
-        self.parameter_output_values["provider_response"] = redact(
-            results[0].provider_response
-            if len(jobs) == 1 and results
-            else {"jobs": [result.provider_response for result in results]}
-            if len(jobs) > 1
-            else {},
-            api_key,
-        )
+        provider_response = {}
+        if len(jobs) > 1:
+            provider_response = {"jobs": [result.provider_response for result in results]}
+        elif results:
+            provider_response = results[0].provider_response
+        self.parameter_output_values["provider_response"] = redact(provider_response, api_key)
 
     def _finish_generation_jobs(self, jobs: list[GenerationJob], api_key: str) -> None:
         self._publish_generation_jobs(jobs, api_key)

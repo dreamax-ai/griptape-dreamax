@@ -539,7 +539,7 @@ class DreamAXProvider:
             job = await self._get_job(client, expected_id, api_key)
 
     async def download_image(self, media_id: str, *, api_key: str) -> bytes:
-        """Resolve an authenticated image download without forwarding credentials to storage."""
+        """Download a PNG image using authenticated DreamAX file access."""
         content = await self._download_media(media_id, api_key=api_key, image=True)
         if not content.startswith(b"\x89PNG\r\n\x1a\n"):
             raise DreamAXAPIError("다운로드 응답이 PNG 이미지가 아닙니다.")
@@ -554,6 +554,33 @@ class DreamAXProvider:
             return content, "webm"
         raise DreamAXAPIError("다운로드 응답이 지원되는 비디오(MP4/MOV/WebM)가 아닙니다.")
 
+    def _file_headers(self, url: str, api_key: str) -> dict[str, str]:
+        """Authenticate DreamAX storage without forwarding the key to external URLs."""
+        target, origin = httpx.URL(url), httpx.URL(self.base_url)
+        if (
+            target.scheme == "https"
+            and (target.scheme, target.host, target.port) == (origin.scheme, origin.host, origin.port)
+            and target.path.startswith("/files/")
+        ):
+            return self._headers(api_key)
+        return {}
+
+    def _video_download_url(self, response: httpx.Response, media_id: str, api_key: str) -> str:
+        media = self._data(response, api_key)
+        if (
+            not isinstance(media, dict)
+            or media.get("media_id") != media_id
+            or media.get("media_type") != "video"
+            or media.get("status") != "valid"
+            or media.get("watermarked")
+            or media.get("deleted_at")
+        ):
+            raise DreamAXAPIError("비디오 원본이 유효하지 않거나 접근이 제한되었습니다.")
+        url = self._media_url(media)
+        if not url or urlsplit(url).scheme != "https":
+            raise DreamAXAPIError("비디오 file_path에 유효한 HTTPS URL이 없습니다.")
+        return url
+
     async def _download_media(self, media_id: str, *, api_key: str, image: bool) -> bytes:
         if not media_id:
             raise DreamAXAPIError("생성 결과에 media_id가 없습니다.")
@@ -561,17 +588,27 @@ class DreamAXProvider:
             timeout=60 if image else 180, follow_redirects=False, transport=self._transport
         ) as client:
             try:
+                path = f"/api/manage/media/{quote(media_id, safe='')}"
+                if image:
+                    path += "/download"
                 response = await client.get(
-                    self._url(f"/api/manage/media/{quote(media_id, safe='')}/download"),
+                    self._url(path),
                     params={"format": "png"} if image else None,
                     headers=self._headers(api_key),
                 )
-                if response.status_code == 307:
-                    url = validate_media_url(response.headers.get("Location"))
+                original_resolved = False
+                if not image and response.status_code == 200:
+                    # The conversion /download endpoint is image-only. Video uses its original URL.
+                    url = self._video_download_url(response, media_id, api_key)
+                    original_resolved = True
+                    response = await client.get(url, headers=self._file_headers(url, api_key))
+                if response.status_code == 307 and (image or original_resolved):
+                    location = response.headers.get("Location")
+                    url = validate_media_url(urljoin(str(response.url), location) if location else None)
                     if urlsplit(url).scheme != "https":
                         raise DreamAXAPIError("다운로드 주소가 HTTPS가 아닙니다.")
-                    # A signed URL is its own credential; never forward the API key.
-                    response = await client.get(url)
+                    # DreamAX file signatures are bound to the API key; external storage gets no key.
+                    response = await client.get(url, headers=self._file_headers(url, api_key))
                 if response.status_code != 200:
                     raise DreamAXAPIError(f"미디어 다운로드 실패: HTTP {response.status_code}")
                 return response.content
