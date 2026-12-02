@@ -7,6 +7,10 @@
 DreamAX 이미지·비디오 생성을 위한 Griptape 노드 두 개를 제공합니다.
 노드 개발 기준은 [공식 Griptape 노드 개발 가이드](https://github.com/griptape-ai/griptape-nodes-node-development-guide/blob/main/node-development-guide-v3.md)입니다.
 
+## DreamAX 노드 구성 예시
+
+![Griptape의 DreamAX 노드 구성 예시](docs/images/dreamax-node-workflow.png)
+
 ## 주요 기능
 
 - 이미지 노드 1개, 비디오 노드 1개에서 모델을 이름으로 검색·선택

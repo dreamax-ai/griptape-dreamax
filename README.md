@@ -7,6 +7,10 @@ Version: **1.0.0**. License: [MIT](LICENSE).
 Two Griptape Nodes for DreamAX image and video generation. Node development follows the
 [official Griptape Node Development Guide](https://github.com/griptape-ai/griptape-nodes-node-development-guide/blob/main/node-development-guide-v3.md).
 
+## DreamAX node workflow example
+
+![DreamAX node workflow example in Griptape](docs/images/dreamax-node-workflow.png)
+
 ## Features
 
 - One image node and one video node with searchable, name-based model selection.
